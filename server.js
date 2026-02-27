@@ -1,66 +1,51 @@
-const express = require("express");
-const sqlite3 = require("sqlite3").verbose();
-const cors = require("cors");
+import express from "express";
+import cors from "cors";
+import { createClient } from "@supabase/supabase-js";
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-
-// middleware
 app.use(cors());
 app.use(express.json());
 
-// database
-const db = new sqlite3.Database("chat.db");
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_KEY
+);
 
-db.serialize(() => {
-  db.run(`
-    CREATE TABLE IF NOT EXISTS messages (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT,
-      text TEXT,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-  `);
+// post message
+app.post("/message", async (req, res) => {
+  const { name, message } = req.body;
+
+  if (!name || !message) {
+    return res.status(400).json({ error: "Missing fields" });
+  }
+
+  const { error } = await supabase
+    .from("messages")
+    .insert([{ name, message }]);
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  res.json({ success: true });
 });
 
 // get messages
-app.get("/messages", (req, res) => {
-  db.all(
-    "SELECT name, text, created_at FROM messages ORDER BY id DESC LIMIT 50",
-    (err, rows) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      res.json(rows.reverse());
-    }
-  );
-});
+app.get("/messages", async (req, res) => {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .order("created_at", { ascending: true })
+    .limit(50);
 
-// post message
-app.post("/messages", (req, res) => {
-  const { name, text } = req.body;
-
-  if (!name || !text) {
-    return res.status(400).json({ error: "Missing name or text" });
+  if (error) {
+    return res.status(500).json({ error: error.message });
   }
 
-  if (name.length > 30 || text.length > 500) {
-    return res.status(400).json({ error: "Message too long" });
-  }
-
-  db.run(
-    "INSERT INTO messages (name, text) VALUES (?, ?)",
-    [name.trim(), text.trim()],
-    function (err) {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      res.json({ success: true });
-    }
-  );
+  res.json(data);
 });
 
-// start server
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Chat backend running on port ${PORT}`);
+  console.log("Server running");
 });
