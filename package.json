@@ -1,0 +1,10 @@
+{
+  "name": "simple-chat-backend",
+  "version": "1.0.0",
+  "description": "Minimal text-only chat backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}
